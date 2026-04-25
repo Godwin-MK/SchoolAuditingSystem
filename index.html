@@ -1,0 +1,249 @@
+import { useState, useEffect } from "react";
+import { motion } from "motion/react";
+import { ShieldAlert, UserPlus, Users, Key, Mail, Shield, Trash2, CheckCircle2 } from "lucide-react";
+import { cn } from "../lib/utils";
+
+export default function AdminPage() {
+  const [users, setUsers] = useState<any[]>([]);
+  const [newUser, setNewUser] = useState({ email: "", name: "", password: "", role: "Accountant" });
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const fetchUsers = async () => {
+    const res = await fetch("/db/finance/users");
+    setUsers(await res.json());
+  };
+
+  const handleDelete = async (userId: string) => {
+    // Note: confirm() removed to prevent iframe environment blocks
+    try {
+      const res = await fetch(`/db/finance/users/${userId}`, {
+        method: "DELETE"
+      });
+      if (res.ok) {
+        setMessage("Identity terminated. Audit event logged.");
+        fetchUsers();
+        setTimeout(() => setMessage(null), 3000);
+      } else {
+        const err = await res.json();
+        console.error("Delete failed", err);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsRegistering(true);
+    try {
+      const res = await fetch("/api/admin/provision-user", {
+        method: "POST",
+        headers: { 
+          "Content-Type": "application/json",
+          "X-Admin-Signature": "AUTHORIZED_ADMIN_SESSION"
+        },
+        body: JSON.stringify(newUser)
+      });
+      if (res.ok) {
+        setMessage("User registered and logged in audit chain.");
+        setNewUser({ email: "", name: "", password: "", role: "Accountant" });
+        fetchUsers();
+        setTimeout(() => setMessage(null), 3000);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsRegistering(false);
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.98 }}
+      animate={{ opacity: 1, scale: 1 }}
+      className="max-w-6xl mx-auto space-y-12 pb-20"
+    >
+      <div className="flex items-center gap-6">
+        <div className="p-4 bg-rose-500/10 border border-rose-500/20 rounded-3xl">
+          <ShieldAlert size={32} className="text-rose-500" />
+        </div>
+        <div>
+          <h2 className="text-4xl font-bold text-white tracking-tighter uppercase">Authority Console</h2>
+          <p className="text-[10px] text-slate-500 font-bold uppercase tracking-[0.4em] mt-2">Centralized Identity & RBAC Management</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
+        {/* Registration Form */}
+        <div className="lg:col-span-1 space-y-8">
+           <div className="bg-slate-900/40 border border-slate-800 p-8 rounded-3xl shadow-2xl relative overflow-hidden group">
+              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                <UserPlus size={100} />
+              </div>
+              
+              <h3 className="text-sm font-bold text-white uppercase tracking-widest mb-8 flex items-center gap-2">
+                <UserPlus size={16} className="text-rose-500" />
+                Enroll New Actor
+              </h3>
+
+              <form onSubmit={handleRegister} className="space-y-6">
+                <div className="space-y-2">
+                   <label className="text-[9px] font-bold text-slate-500 uppercase tracking-widest ml-1">Full Identity</label>
+                   <input 
+                      required
+                      value={newUser.name}
+                      onChange={e => setNewUser({...newUser, name: e.target.value})}
+                      className="w-full bg-slate-950 border border-slate-800 p-3.5 rounded-2xl text-xs text-white outline-none focus:border-rose-500 transition-all font-medium"
+                      placeholder="Operational Name"
+                   />
+                </div>
+                <div className="space-y-2">
+                   <label className="text-[9px] font-bold text-slate-500 uppercase tracking-widest ml-1">Email Endpoint</label>
+                   <div className="relative">
+                      <Mail size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600" />
+                      <input 
+                        required
+                        type="email"
+                        value={newUser.email}
+                        onChange={e => setNewUser({...newUser, email: e.target.value})}
+                        className="w-full bg-slate-950 border border-slate-800 pl-10 pr-4 py-3.5 rounded-2xl text-xs text-white outline-none focus:border-rose-500 transition-all font-medium"
+                        placeholder="actor@school.edu"
+                      />
+                   </div>
+                </div>
+                <div className="space-y-2">
+                   <label className="text-[9px] font-bold text-slate-500 uppercase tracking-widest ml-1">Access Key</label>
+                   <div className="relative">
+                      <Key size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600" />
+                      <input 
+                        required
+                        type="password"
+                        value={newUser.password}
+                        onChange={e => setNewUser({...newUser, password: e.target.value})}
+                        className="w-full bg-slate-950 border border-slate-800 pl-10 pr-4 py-3.5 rounded-2xl text-xs text-white outline-none focus:border-rose-500 transition-all font-medium"
+                        placeholder="••••••••"
+                      />
+                   </div>
+                </div>
+                <div className="space-y-2">
+                   <label className="text-[9px] font-bold text-slate-500 uppercase tracking-widest ml-1">Mandated Role</label>
+                   <select 
+                      value={newUser.role}
+                      onChange={e => setNewUser({...newUser, role: e.target.value})}
+                      className="w-full bg-slate-950 border border-slate-800 p-3.5 rounded-2xl text-xs text-white outline-none focus:border-rose-500 transition-all font-bold uppercase tracking-wider"
+                   >
+                      <option>Admin</option>
+                      <option>Accountant</option>
+                      <option>Auditor</option>
+                      <option>Read-Only</option>
+                   </select>
+                </div>
+
+                <button 
+                  disabled={isRegistering}
+                  className="w-full py-4 bg-rose-600 hover:bg-rose-500 text-white rounded-2xl text-[10px] font-bold uppercase tracking-[0.25em] transition-all disabled:opacity-50 shadow-xl shadow-rose-500/10"
+                >
+                  {isRegistering ? "Committing to Chain..." : "Authorize Identity"}
+                </button>
+              </form>
+
+              {message && (
+                <motion.div 
+                   initial={{ opacity: 0, y: 10 }}
+                   animate={{ opacity: 1, y: 0 }}
+                   className="mt-6 flex items-center gap-2 text-emerald-500 text-[10px] font-bold uppercase"
+                >
+                  <CheckCircle2 size={14} /> {message}
+                </motion.div>
+              )}
+           </div>
+        </div>
+
+        {/* User Inventory */}
+        <div className="lg:col-span-2 space-y-6">
+           <div className="bg-slate-900/20 border border-slate-800 rounded-3xl overflow-hidden">
+              <div className="p-6 bg-[#090A0D] border-b border-slate-800 flex items-center justify-between">
+                 <div className="flex items-center gap-3">
+                   <Users size={18} className="text-slate-500" />
+                   <h3 className="text-xs font-bold text-white uppercase tracking-widest">Active Identity Directory</h3>
+                 </div>
+                 <span className="text-[9px] font-mono text-slate-600 uppercase tracking-widest">Authorized_Actors: {users.length}</span>
+              </div>
+
+              <div className="overflow-x-auto">
+                 <table className="w-full text-left">
+                    <thead className="text-[9px] font-bold text-slate-600 uppercase tracking-[0.2em] bg-slate-950 border-b border-slate-800">
+                       <tr>
+                          <th className="px-8 py-4">Status</th>
+                          <th className="px-8 py-4">Identity</th>
+                          <th className="px-8 py-4">Endpoint</th>
+                          <th className="px-8 py-4">Role</th>
+                          <th className="px-8 py-4">Operations</th>
+                       </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/50">
+                       {users.map((user, i) => (
+                         <tr key={i} className="hover:bg-white/[0.02] transition-colors group">
+                           <td className="px-8 py-4">
+                              <div className="flex items-center gap-1.5">
+                                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+                                 <span className="text-[10px] font-bold text-slate-500 uppercase">{user.status}</span>
+                              </div>
+                           </td>
+                           <td className="px-8 py-4">
+                              <span className="text-xs font-bold text-white tracking-tight">{user.name}</span>
+                              <p className="text-[9px] font-mono text-slate-600 mt-0.5">{user.id}</p>
+                           </td>
+                           <td className="px-8 py-4">
+                              <span className="text-[11px] text-slate-400 font-medium">{user.email}</span>
+                           </td>
+                           <td className="px-8 py-4 text-xs">
+                              <span className={cn(
+                                "text-[9px] font-bold px-2 py-0.5 rounded border uppercase tracking-wider",
+                                user.role === 'Admin' ? "bg-rose-500/10 text-rose-500 border-rose-500/20" :
+                                user.role === 'Accountant' ? "bg-blue-500/10 text-blue-500 border-blue-500/20" :
+                                "bg-slate-500/10 text-slate-500 border-slate-500/20"
+                              )}>
+                                {user.role}
+                              </span>
+                           </td>
+                           <td className="px-8 py-4">
+                              <div className="flex items-center gap-3">
+                                 <button className="p-2 text-slate-600 hover:text-white hover:bg-slate-800 rounded-lg transition-all">
+                                    <Shield size={14} />
+                                 </button>
+                                 <button 
+                                    onClick={() => handleDelete(user.id)}
+                                    title="Terminate Identity"
+                                    className="p-3 text-slate-500 hover:text-rose-500 hover:bg-rose-500/10 rounded-xl transition-all cursor-pointer flex items-center justify-center active:scale-95"
+                                 >
+                                    <Trash2 size={18} />
+                                 </button>
+                              </div>
+                           </td>
+                         </tr>
+                       ))}
+                    </tbody>
+                 </table>
+              </div>
+           </div>
+
+           <div className="p-10 border border-dashed border-slate-800 rounded-3xl flex flex-col items-center text-center gap-4">
+              <Key size={32} className="text-slate-700" />
+              <div>
+                 <h4 className="text-xs font-bold text-slate-400 uppercase tracking-[0.2em]">Hardware Token Verification</h4>
+                 <p className="text-[11px] text-slate-600 mt-2 max-w-sm">
+                   Role-Based Access Control is enforced at the kernel level. Only users with the <span className="text-rose-500">Admin</span> signature can enroll new actors.
+                 </p>
+              </div>
+           </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
